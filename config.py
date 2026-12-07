@@ -4,6 +4,42 @@
 GUI_MODE = False
 GUI_EXPERIENCE = "/isaac-sim/apps/isaacsim.exp.full.streaming.kit"
 
+# Which world run_sim.py builds: "arena" (flat floor + pillars below) or "warehouse" (WORLD_USD)
+WORLD = "arena"
+
+# --- Arena: indoor drone lab, centred on the origin (x, y in [-size/2, size/2]) ---
+#   size  -> inner floor area [m]; floor = static slab with top at z=0, covering the room + walls
+#   walls -> True: 4 static walls just outside the floor area, wall_height tall, wall_thickness thick
+ARENA = {"size": [14, 14], "walls": True, "wall_height": 3.0, "wall_thickness": 0.2}
+
+# Static pillars (colliders, no rigid body), spawned as /World/obstacles/obs_NN.
+#   box:      center [x,y,z], size [sx,sy,sz], color = body; band_color = 2 white bands (visual only)
+#   cylinder: center [x,y,z], size {"radius", "height"}, color
+# Layout: >=1.91 m surface-to-surface between pillars, >=2.31 m from the drone start [0,0],
+# >=1.7 m from the walls.
+_BOX = {"type": "box", "size": [0.6, 0.6, 2.5], "color": [0.1, 0.3, 0.8], "band_color": [1.0, 1.0, 1.0]}
+_CYL = {"type": "cylinder", "size": {"radius": 0.3, "height": 2.5}, "color": [1.0, 0.85, 0.0]}
+OBSTACLES = [
+    {**_BOX, "center": [-4.0, -4.0, 1.25]},
+    {**_CYL, "center": [-1.0, -4.5, 1.25]},
+    {**_BOX, "center": [2.5, -4.0, 1.25]},
+    {**_CYL, "center": [5.0, -1.5, 1.25]},
+    {**_CYL, "center": [-4.5, -0.5, 1.25]},
+    {**_BOX, "center": [2.5, -1.0, 1.25]},
+    {**_BOX, "center": [-2.0, 2.0, 1.25]},
+    {**_CYL, "center": [1.0, 2.5, 1.25]},
+    {**_BOX, "center": [4.0, 2.5, 1.25]},
+    {**_CYL, "center": [-4.5, 4.5, 1.25]},
+]
+
+# Drones spawned in the arena: one drone at the origin. radius=0 -> the circle controller
+# just holds (0, 0, altitude), i.e. take off and hover.
+ARENA_DRONES = [
+    {"name": "drone1", "start_pos": [0.0, 0.0, 0.07],
+     "controller": {"radius": 0.0, "altitude": 1.5, "omega": 0.5}},
+]
+
+# --- Warehouse ---
 # World to load (container path): our modified warehouse, saved from the Isaac GUI
 WORLD_USD = "/isaac-sim/drone_ws/sim/worlds/warehouse_modified.usd"
 
