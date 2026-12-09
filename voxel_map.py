@@ -99,7 +99,7 @@ def _mark_filled(grid, pts):
 
 def pad(grid, radius):
     """Occupancy grown by `radius` metres (cube, i.e. per-axis Minkowski sum: conservative for box planning).
-    The region border counts as a wall too (end walls have no collider panel), so free space keeps
+    The region border counts as a wall too (e.g. walls with no collider panel), so free space keeps
     `radius` from it. Returns a new VoxelGrid; free voxels are where the drone CENTRE may be."""
     r = int(np.ceil(radius / grid.res))
     out = VoxelGrid({"min": grid.origin, "max": grid.region_max}, grid.res)
