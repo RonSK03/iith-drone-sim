@@ -45,3 +45,21 @@ FILTER = {
 ELLIPSOID = {
     "k_sigma": 3.0,
 }
+
+
+# Map (mapping/voxel_map.py): obstacles and the map border are grown by padding [x, y, z] in metres (a box per
+# obstacle, different margin per axis), so the free boxes are where the drone CENTRE may be.
+# Value = max 3-sigma KF ellipsoid half-axes with the GPS/IMU settings above (K_SIGMA 3, GPS sigma 1.0 xy / 1.5 z,
+# 2 Hz): 1.654 / 1.654 / 2.214 m; drone body not added. Re-run build_map.py after changing it.
+MAPPING = {
+    "padding": [1.65, 1.65, 2.21],
+}
+
+
+# Planned trajectory (planning/plan_path.py): drone centre [x, y, z] in metres, world frame.
+# Must lie inside the free boxes of the map (>= MAPPING padding from walls/pillars on each axis).
+# World scaled x2 on 2026-12-10 (28x28x6 m): points = 2x the old [6,-6,1.5] / [-6,6,1.5].
+TRAJECTORY = {
+    "start_point": [12.0, -12.0, 3.0],
+    "end_point": [-12.0, 12.0, 3.0],
+}
