@@ -39,7 +39,7 @@ from pegasus.simulator.logic.sensors import IMU, GPS
 import sys, os
 SIM_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))   # sim/ (this file is in sim/main_files/)
 sys.path.insert(0, SIM_ROOT)
-from controllers.nonlinear_controller import NonlinearController
+from internal_controller import InternalController
 
 # Auxiliary scipy and numpy modules
 import numpy as np
@@ -57,8 +57,8 @@ import omni.ui as ui
 from omni.kit.viewport.utility import get_active_viewport_window
 
 
-class LoopingController(NonlinearController):
-    """NonlinearController that flies the CSV trajectory start->end, then back end->start, forever.
+class LoopingController(InternalController):
+    """InternalController that flies the CSV trajectory start->end, then back end->start, forever.
     leg = 0 while going forward, 1 while coming back; the app watches it to clear the trail."""
 
     def read_trajectory_from_csv(self, file_name: str):

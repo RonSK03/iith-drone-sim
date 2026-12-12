@@ -63,3 +63,44 @@ TRAJECTORY = {
     "start_point": [12.0, -12.0, 3.0],
     "end_point": [-12.0, 12.0, 3.0],
 }
+
+
+# Position controller used by internal_controller.py (same for all drones).
+# "controller" = file name in controllers/ without .py ("nonlinear_controller", later "mpc").
+# Kp/Kd/Ki = nonlinear_controller gains (old NonlinearController defaults). A Kp/Kd/Ki passed to
+# InternalController(...) overrides these (the main_files scripts pass Ki=[0.5, 0.5, 0.5]).
+CONTROLLER = {
+    "controller": "mpc",
+    "Kp": [10.0, 10.0, 10.0],
+    "Kd": [8.5, 8.5, 8.5],
+    "Ki": [1.5, 1.5, 1.5],
+}
+
+
+# MPC position controller (controllers/mpc.py), used when CONTROLLER["controller"] = "mpc". All values [x, y, z].
+# Model: double integrator x = [p; v], u = a_des (no gravity), step "dt". Every value must be set (None -> error at start).
+# "use": True/False switches a penalty/constraint on/off; its weight/limits are only needed when it is on.
+MPC = {
+    "horizon": 25,                   # N steps -> 25 * 0.04 = 1.0 s look-ahead
+    "dt": 0.04,                      # [s] MPC step h (= 10 physics steps)
+    "solve_every": 5,                # re-solve every 5 physics steps (250 Hz physics -> 50 Hz MPC); a_des held between
+    "solver": "CLARABEL",            # not OSQP: Isaac bundles osqp 0.6.7 (core_archive), clashes with pylibs cvxpy
+    "penalties": {                   # weight = diagonal of the weight matrix
+        "stage_position":    {"use": True,  "weight": [10.0, 10.0, 10.0]},   # Q_p, k = 1..N-1
+        "stage_velocity":    {"use": True,  "weight": [1.0, 1.0, 1.0]},      # Q_v, k = 1..N-1
+        "terminal_position": {"use": True,  "weight": [50.0, 50.0, 50.0]},   # P_p = 5 x Q_p, k = N
+        "terminal_velocity": {"use": True,  "weight": [5.0, 5.0, 5.0]},    # P_v = 5 x Q_v, k = N
+        "input":             {"use": True,  "weight": [0.01, 0.01, 0.01]},   # R      effort: u^T R u (0.01 -> y oscillation, 0.1 -> clean 9-14 cm, live 2026-12-12)
+        "input_deviation":   {"use": False, "weight": None},                 # R_ref  feed-forward: (u - a_ref)^T R_ref (u - a_ref)
+        "input_rate":        {"use": False, "weight": None},                 # R_du   (u_k - u_{k-1})^T R_du (u_k - u_{k-1})
+    },
+    "constraints": {
+        # Iris max thrust 4 * 8.549e-6 * 1100^2 = 41.4 N -> 27.6 m/s^2 at 1.5 kg. Top corner needs
+        # sqrt(12^2 + 12^2 + (9.8 + 9.81)^2) = 25.9 m/s^2 < 27.6. z min -5.0 -> thrust always >= 4.81 m/s^2 (~0.5 g), so x/y
+        # stay controllable (z min -9.8 = zero thrust made the drone lose control, 2026-12-12).
+        "accel_limit":      {"use": True,  "min": [-12.0, -12.0, -5.0], "max": [12.0, 12.0, 9.8]},   # min_i <= u_i <= max_i [m/s^2]
+        "velocity_limit":   {"use": False, "max": [12.0, 12.0, 12.0]},       # |v_i| <= max_i [m/s]; off: hard limit -> infeasible once exceeded
+        "position_box":     {"use": False, "min": None, "max": None},        # min <= p <= max (FPP box L, U) [m]
+        "accel_rate_limit": {"use": False, "max": None},                     # |u_k - u_{k-1}|_i <= max_i [m/s^2 per MPC step]
+    },
+}

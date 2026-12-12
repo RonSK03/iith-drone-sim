@@ -37,7 +37,7 @@ from pegasus.simulator.logic.interface.pegasus_interface import PegasusInterface
 import sys, os
 SIM_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))   # sim/ (this file is in sim/main_files/)
 sys.path.insert(0, SIM_ROOT)
-from controllers.nonlinear_controller import NonlinearController
+from internal_controller import InternalController
 
 # Auxiliary scipy and numpy modules
 from scipy.spatial.transform import Rotation
@@ -76,7 +76,7 @@ class PegasusApp:
         # Create the vehicle 1
         # Try to spawn the selected robot in the world to the specified namespace
         config_multirotor1 = MultirotorConfig()
-        config_multirotor1.backends = [NonlinearController(
+        config_multirotor1.backends = [InternalController(
             trajectory_file=self.curr_dir + "/trajectories/slow_xy_ellipse.csv",
             results_file=self.curr_dir + "/results/single_statistics.npz",
             Ki=[0.5, 0.5, 0.5],

@@ -37,16 +37,16 @@ from pegasus.simulator.logic.interface.pegasus_interface import PegasusInterface
 import sys, os
 SIM_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))   # sim/ (this file is in sim/main_files/)
 sys.path.insert(0, SIM_ROOT)
-from controllers.nonlinear_controller import NonlinearController
+from internal_controller import InternalController
 import numpy as np
 
-class CircleController(NonlinearController):
+class CircleController(InternalController):
     """Tracks an endless horizontal circle: radius RAD, altitude ALT, angular speed OMEGA.
 
     INFINITE LOOP: the reference below is a pure cos/sin of time t, so it is periodic
     and has no end time. The drone keeps circling until the sim window/app is closed.
     One lap takes 2*pi/OMEGA seconds (= ~12.6 s with OMEGA = 0.5 rad/s).
-    (No trajectory CSV is used, so NonlinearController's CSV index/end logic never applies.)
+    (No trajectory CSV is used, so InternalController's CSV index/end logic never applies.)
     """
     RAD, ALT, OMEGA = 2.0, 1.5, 0.5    # radius [m], altitude [m], angular speed [rad/s]
 
