@@ -40,7 +40,7 @@ from pegasus.simulator.logic.sensors import IMU, GPS
 import sys, os
 SIM_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))   # sim/ (this file is in sim/main_files/)
 sys.path.insert(0, SIM_ROOT)
-from controllers.nonlinear_controller import NonlinearController
+from internal_controller import InternalController
 
 # Auxiliary scipy and numpy modules
 import numpy as np
@@ -89,8 +89,8 @@ def ellipsoid_points(mu, Sigma, k, n=N_RING):
 # ==================== ELLIPSOID END (1/4) ====================
 
 
-class LoopingController(NonlinearController):
-    """NonlinearController that flies the CSV trajectory start->end, then back end->start, forever.
+class LoopingController(InternalController):
+    """InternalController that flies the CSV trajectory start->end, then back end->start, forever.
     leg = 0 while going forward, 1 while coming back; the app watches it to clear the trail.
     Also stamps every sensor reading with sim time and queues it (self.sensor_queue) for the filter."""
 
