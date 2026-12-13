@@ -44,6 +44,8 @@ FILTER = {
 
 ELLIPSOID = {
     "k_sigma": 3.0,
+    "translucent_color": [0.6, 0.6, 0.6],   # RUN show_ellipse_translucent: grey see-through shell
+    "translucent_opacity": 0.2,             # 0 = invisible, 1 = solid
 }
 
 
@@ -99,7 +101,8 @@ RUN = {
     "show_all_boxes": False,              # every free box of the map (can be combined with the two above)
     # drone
     "run_drone": True,                    # spawn the Iris and fly the path; False = view only, physics not played
-    "show_ellipse": True,                 # KF position ellipsoid (sim_config ELLIPSOID k_sigma); needs run_drone
+    "show_ellipse_points": False,         # KF ellipsoid as yellow ring points + magenta axis tips; needs run_drone
+    "show_ellipse_translucent": True,     # KF ellipsoid as a see-through shell (ELLIPSOID colour / opacity); needs run_drone
     "show_trail": True,                   # flown trail (blue); needs run_drone
     "loop": True,                         # after hovering at the goal, respawn at the start and fly again; needs run_drone
 }

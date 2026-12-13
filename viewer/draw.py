@@ -2,13 +2,20 @@
 
 Overlay(L, U, path, show_path, show_path_boxes, show_all_boxes):
     draw_static()            clear everything, draw the switched-on static layers (all boxes / path boxes / path)
-    draw_ellipsoid(mu, Sigma, k)   clear points, redraw the markers + the k-sigma ellipsoid
+    draw_ellipsoid_points(tips, rings)   clear points, redraw the markers + ellipsoid rings / axis tips
     update_trail(p)          add a trail segment once the drone moved TRAIL_MIN_STEP
+TranslucentEllipsoid(color, opacity): a see-through sphere prim (/World/kf_ellipsoid, visual only: no collider, no
+shadow) placed every frame from the 6 axis tips: centre = midpoint, half-axes = tip - centre -> scale / rotate / move.
 Lines = boxes, path, trail; points = transition / start / end markers, ellipsoid. clear_points() also removes the markers,
 so they are redrawn with every ellipsoid frame.
 Look (colours, widths) = mapping/view_map.py (all boxes) and mapping/view_path_boxes.py / single_drone_fpp_path.py (rest).
 """
+import carb
 import numpy as np
+import omni.kit.commands
+from pxr import Gf, Sdf, UsdGeom, UsdShade
+from scipy.spatial.transform import Rotation
+from isaacsim.core.utils.stage import get_current_stage
 from isaacsim.util.debug_draw import _debug_draw
 
 BOX_COLORS = [(0.12, 0.47, 0.71, 1), (1.0, 0.5, 0.05, 1), (0.17, 0.63, 0.17, 1), (0.84, 0.15, 0.16, 1), (0.58, 0.4, 0.74, 1),
@@ -90,14 +97,12 @@ class Overlay:
         p = self.path["p"]
         self.draw.draw_points([tuple(p[0]), tuple(p[-1])], [START_COLOR, END_COLOR], [END_SIZE, END_SIZE])
 
-    def draw_ellipsoid(self, mu, Sigma, k):
-        """Replace the points with markers + the k-sigma ellipsoid of N(mu, Sigma). Returns the half-axes r."""
-        lam, E, r, tips, rings = ellipsoid_points(mu, Sigma, k)
+    def draw_ellipsoid_points(self, tips, rings):
+        """Replace the points with markers + the ellipsoid rings (yellow) and 6 axis tips (magenta)."""
         self.draw.clear_points()
         self.draw_markers()
         self.draw.draw_points([tuple(q) for q in rings], [ELL_RING_COLOR] * len(rings), [4] * len(rings))
         self.draw.draw_points([tuple(q) for q in tips], [ELL_TIP_COLOR] * len(tips), [12] * len(tips))
-        return r
 
     def update_trail(self, q):
         q = np.array(q, dtype=float)
@@ -106,3 +111,52 @@ class Overlay:
         elif np.linalg.norm(q - self.trail_last) >= TRAIL_MIN_STEP:
             self.draw.draw_lines([tuple(self.trail_last)], [tuple(q)], [TRAIL_COLOR], [LINE_WIDTH])
             self.trail_last = q
+
+
+class TranslucentEllipsoid:
+    """See-through ellipsoid = unit sphere prim, scaled / rotated / moved each frame from the 6 axis tips.
+    Visual only (no collider, casts no shadow); hidden until the first update()."""
+    PATH = "/World/kf_ellipsoid"
+    MATERIAL = "/World/Looks/kf_ellipsoid_material"
+
+    def __init__(self, color, opacity):
+        # RTX real-time renders material opacity as a hard cutout unless fractional cutout opacity is on
+        carb.settings.get_settings().set("/rtx/raytracing/fractionalCutoutOpacity", True)
+        stage = get_current_stage()
+        sphere = UsdGeom.Sphere.Define(stage, self.PATH)
+        sphere.CreateRadiusAttr(1.0)
+        self.prim = sphere.GetPrim()
+        self.prim.CreateAttribute("primvars:doNotCastShadows", Sdf.ValueTypeNames.Bool).Set(True)
+        xf = UsdGeom.Xformable(self.prim)
+        xf.ClearXformOpOrder()
+        self.op_t = xf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble)
+        self.op_o = xf.AddOrientOp(UsdGeom.XformOp.PrecisionDouble)
+        self.op_s = xf.AddScaleOp(UsdGeom.XformOp.PrecisionDouble)
+        UsdGeom.Imageable(self.prim).MakeInvisible()
+
+        omni.kit.commands.execute("CreateMdlMaterialPrim", mtl_url="OmniPBR.mdl", mtl_name="OmniPBR",
+                                  mtl_path=self.MATERIAL, select_new_prim=False)
+        mat_prim = stage.GetPrimAtPath(self.MATERIAL)
+        shader = next(UsdShade.Shader(c) for c in mat_prim.GetChildren() if c.IsA(UsdShade.Shader))
+        shader.CreateInput("diffuse_color_constant", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*[float(c) for c in color]))
+        shader.CreateInput("enable_opacity", Sdf.ValueTypeNames.Bool).Set(True)
+        shader.CreateInput("opacity_constant", Sdf.ValueTypeNames.Float).Set(float(opacity))
+        UsdShade.MaterialBindingAPI.Apply(self.prim).Bind(UsdShade.Material(mat_prim), UsdShade.Tokens.strongerThanDescendants)
+        self.visible = False
+
+    def update(self, tips):
+        """tips (6,3) = mu +- r_i E_i in pairs -> centre, half-axis lengths, rotation (columns = axis directions)."""
+        tips = np.asarray(tips, dtype=float)
+        centre = 0.5 * (tips[0] + tips[1])
+        axes = np.array([tips[2 * i] - centre for i in range(3)]).T      # columns = half-axis vectors
+        r = np.linalg.norm(axes, axis=0)
+        E = axes / np.maximum(r, 1e-9)
+        if np.linalg.det(E) < 0:                                         # make it a proper rotation
+            E[:, 2] = -E[:, 2]
+        x, y, z, w = Rotation.from_matrix(E).as_quat()
+        self.op_t.Set(Gf.Vec3d(*centre))
+        self.op_o.Set(Gf.Quatd(float(w), Gf.Vec3d(float(x), float(y), float(z))))
+        self.op_s.Set(Gf.Vec3d(*r))
+        if not self.visible:
+            UsdGeom.Imageable(self.prim).MakeVisible()
+            self.visible = True

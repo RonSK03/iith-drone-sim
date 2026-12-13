@@ -3,7 +3,7 @@
 | File: main.py
 | The one entry point. What runs is set in sim_config.py:
 |   RUN        world, planner, viewer flags (show_path / show_path_boxes / show_all_boxes), drone flags
-|              (run_drone / show_ellipse / show_trail / loop)
+|              (run_drone / show_ellipse_points / show_ellipse_translucent / show_trail / loop)
 |   TRAJECTORY start / end point,  PLANNING  FPP T / alpha / dt,  MAPPING padding,
 |   CONTROLLER / MPC position controller,  SENSORS / FILTER / ELLIPSOID  KF + ellipsoid
 | Pipeline:
@@ -45,7 +45,7 @@ def check_run(run):
             if run[k]:
                 errors.append(f"{k} needs a planner (planner is None)")
     if not run["run_drone"]:
-        for k in ("show_ellipse", "show_trail", "loop"):
+        for k in ("show_ellipse_points", "show_ellipse_translucent", "show_trail", "loop"):
             if run[k]:
                 errors.append(f"{k} needs run_drone")
     if errors:
@@ -70,7 +70,7 @@ from isaacsim.core.utils.stage import open_stage  # noqa: E402
 from isaacsim.core.utils.viewports import set_camera_view  # noqa: E402
 
 import voxel_map as vm  # noqa: E402
-from viewer.draw import Overlay  # noqa: E402
+from viewer.draw import Overlay, TranslucentEllipsoid, ellipsoid_points  # noqa: E402
 
 
 class App:
@@ -114,8 +114,9 @@ class App:
             print(f"[TRK] controller = {sim_config.CONTROLLER['controller']} | path {path_npz} T = {self.drone.T:.1f} s, "
                   f"start {path['p'][0]}, goal {path['p'][-1]}", flush=True)
             print("[TRK] control state = KF mean (p, v) + IMU attitude / gyro; true state only for scoring", flush=True)
-            if RUN["show_ellipse"]:
-                print(f"[ELL] drawing KF ellipsoid, k_sigma {sim_config.ELLIPSOID['k_sigma']}", flush=True)
+            if RUN["show_ellipse_points"] or RUN["show_ellipse_translucent"]:
+                print(f"[ELL] drawing KF ellipsoid, k_sigma {sim_config.ELLIPSOID['k_sigma']}: "
+                      f"points {RUN['show_ellipse_points']}, translucent {RUN['show_ellipse_translucent']}", flush=True)
 
         cam = sim_config.WORLDS[world]["camera"]
         set_camera_view(eye=np.array(cam["eye"]), target=np.array(cam["target"]))
@@ -123,6 +124,10 @@ class App:
         # 4. View
         self.overlay = Overlay(L, U, path, RUN["show_path"], RUN["show_path_boxes"], RUN["show_all_boxes"])
         self.overlay.draw_static()
+        self.shell = None
+        if self.drone is not None and RUN["show_ellipse_translucent"]:
+            ell = sim_config.ELLIPSOID
+            self.shell = TranslucentEllipsoid(ell["translucent_color"], ell["translucent_opacity"])
         self.ell_print_next = 0.0
         self.respawn_pending = False
 
@@ -134,7 +139,11 @@ class App:
         if not self.drone.has_state:
             return
         mu, Sigma = self.drone.position_belief()
-        r = self.overlay.draw_ellipsoid(mu, Sigma, sim_config.ELLIPSOID["k_sigma"])
+        lam, E, r, tips, rings = ellipsoid_points(mu, Sigma, sim_config.ELLIPSOID["k_sigma"])
+        if RUN["show_ellipse_points"]:
+            self.overlay.draw_ellipsoid_points(tips, rings)
+        if self.shell is not None:
+            self.shell.update(tips)
         ctrl = self.drone.ctrl
         if ctrl.sim_t >= self.ell_print_next:
             self.ell_print_next = ctrl.sim_t + 1.0
@@ -165,7 +174,7 @@ class App:
                 self.respawn_pending = True
             if RUN["show_trail"] and self.drone.has_state:
                 self.overlay.update_trail(self.drone.p_true)   # flown path = where the drone really went (display)
-            if RUN["show_ellipse"]:
+            if RUN["show_ellipse_points"] or RUN["show_ellipse_translucent"]:
                 self.update_ellipsoid()
             self.drone.print_tracking()
         carb.log_warn("main.py: simulation app is closing.")
