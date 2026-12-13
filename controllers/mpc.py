@@ -1,31 +1,3 @@
-"""Linear MPC position controller (cvxpy), used when sim_config.CONTROLLER["controller"] = "mpc".
-
-Output a_des [m/s^2], world frame (ENU), WITHOUT gravity (internal_controller adds g), same as nonlinear_controller.
-
-Model (matrix form), state x = [p; v] (6), input u = a_des (3), step h = MPC["dt"]:
-    x[k+1] = A x[k] + B u[k],   A = [[I, hI], [0, I]],   B = [[h^2/2 I], [h I]]
-    p = Cp x,  v = Cv x,        Cp = [I 0],  Cv = [0 I]
-Reference: ref(t + k h) -> (p_ref, v_ref, a_ref), k = 0..N. Same (t, p, v, a) form as the CSVs and the FPP path
-(planning/plan_path.py npz / Bezier curve + derivatives), so an FPP path plugs in through ref(t).
-position_box uses the FPP box form L <= p <= U.
-
-Cost J = sum of the penalties switched on in sim_config.MPC["penalties"] (weights are diagonals [x, y, z]):
-    stage_position     sum_{k=1}^{N-1} (Cp x_k - p_ref_k)^T Q_p (Cp x_k - p_ref_k)
-    stage_velocity     sum_{k=1}^{N-1} (Cv x_k - v_ref_k)^T Q_v (Cv x_k - v_ref_k)
-    terminal_position  (Cp x_N - p_ref_N)^T P_p (Cp x_N - p_ref_N)
-    terminal_velocity  (Cv x_N - v_ref_N)^T P_v (Cv x_N - v_ref_N)
-    input              sum_{k=0}^{N-1} u_k^T R u_k                               (effort)
-    input_deviation    sum_{k=0}^{N-1} (u_k - a_ref_k)^T R_ref (u_k - a_ref_k)   (feed-forward)
-    input_rate         sum_{k=0}^{N-1} (u_k - u_{k-1})^T R_du (u_k - u_{k-1}),  u_{-1} = last applied a_des
-Constraints: dynamics + x_0 = current state (always), plus the ones switched on in sim_config.MPC["constraints"]:
-    accel_limit        a_min <= u_k <= a_max   (per axis; z min > -g keeps some thrust so x/y stay controllable)
-    velocity_limit     -v_max <= Cv x_k <= v_max                (k = 1..N)
-    position_box       L <= Cp x_k <= U                         (k = 1..N)
-    accel_rate_limit   -du_max <= u_k - u_{k-1} <= du_max
-The problem is built once with cp.Parameters (x0, refs, u_prev); each solve only fills in numbers.
-Re-solved every MPC["solve_every"] physics steps; a_des = u_0 is held in between.
-If a solve fails (infeasible / solver error), a RuntimeError stops the sim (t, status) - no silent fallback.
-"""
 import os
 import sys
 

@@ -1,6 +1,6 @@
 """Scan a world's colliders -> free boxes L, U -> results/map_<world>.npz + results/map_<world>.png
 
-Settings (REGION, RES, MIN_BOX) are at the top of voxel_map.py; padding [x, y, z] is sim_config.MAPPING["padding"].
+Region = sim_config.WORLDS[<world>]["region"]; RES, MIN_BOX at the top of voxel_map.py; padding = sim_config.MAPPING["padding"].
 Run in the container (headless, no stream):
     cd /tmp && /isaac-sim/python.sh -B /isaac-sim/drone_ws/sim/mapping/build_map.py [world.usd]
 Default world: sim/worlds/single_drone_test_world.usd
@@ -9,9 +9,9 @@ import os
 import sys
 import time
 
-from isaacsim import SimulationApp
-
-simulation_app = SimulationApp({"headless": True})
+if __name__ == "__main__":  # run as a script: start the app here. Imported (e.g. by sim/main.py): the app already runs.
+    from isaacsim import SimulationApp
+    simulation_app = SimulationApp({"headless": True})
 
 from isaacsim.core.utils.stage import get_current_stage, open_stage  # noqa: E402  (needs the app)
 
@@ -54,20 +54,16 @@ def plot_map(path, L, U, info, title):
     plt.close(fig)
 
 
-def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]  # skip Kit options like --/app/livestream/...
-    world = os.path.abspath(args[0]) if args else os.path.join(SIM_ROOT, "worlds", "single_drone_test_world.usd")
-    name = os.path.splitext(os.path.basename(world))[0]
+def build(name):
+    """Scan the CURRENT stage (world <name> already open) -> free boxes -> results/map_<name>.npz + .png. Returns the npz path."""
     out_npz = os.path.join(SIM_ROOT, "results", f"map_{name}.npz")
     out_png = os.path.join(SIM_ROOT, "results", f"map_{name}.png")
 
     t0 = time.time()
-    if not open_stage(world):
-        raise RuntimeError(f"could not open {world}")
-    print(f"[MAP] world {world} opened in {time.time() - t0:.1f} s", flush=True)
-
-    t0 = time.time()
-    L, U, info = vm.scan_free_boxes(get_current_stage())
+    import sim_config
+    if name not in sim_config.WORLDS:
+        raise RuntimeError(f"[MAP] world {name!r} has no entry in sim_config.WORLDS (region)")
+    L, U, info = vm.scan_free_boxes(get_current_stage(), region=sim_config.WORLDS[name]["region"])
     t_scan = time.time() - t0
     occ, box = info["occupancy"], info["boxes"]
 
@@ -91,6 +87,18 @@ def main():
 
     plot_map(out_png, L, U, info, f"{name}: {len(L)} free boxes, padding {vm.PADDING} m, voxel {vm.RES} m")
     print(f"[MAP] saved {out_png}", flush=True)
+    return out_npz
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]  # skip Kit options like --/app/livestream/...
+    world = os.path.abspath(args[0]) if args else os.path.join(SIM_ROOT, "worlds", "single_drone_test_world.usd")
+    name = os.path.splitext(os.path.basename(world))[0]
+    t0 = time.time()
+    if not open_stage(world):
+        raise RuntimeError(f"could not open {world}")
+    print(f"[MAP] world {world} opened in {time.time() - t0:.1f} s", flush=True)
+    build(name)
 
 
 if __name__ == "__main__":
