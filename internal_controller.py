@@ -85,7 +85,7 @@ class InternalController(Backend):
         self.g = 9.81       # The gravity acceleration ms^-2
 
         # Position controller (outer loop) chosen in sim_config.CONTROLLER. Kp/Kd/Ki come from there;
-        # a value passed to this constructor overrides the config one (the main_files scripts pass Ki).
+        # a value passed to this constructor overrides the config one (drone/fpp_drone.py passes Ki).
         params = dict(sim_config.CONTROLLER)
         for key, val in (("Kp", Kp), ("Kd", Kd), ("Ki", Ki)):
             if val is not None:

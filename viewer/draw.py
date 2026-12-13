@@ -8,7 +8,6 @@ TranslucentEllipsoid(color, opacity): a see-through sphere prim (/World/kf_ellip
 shadow) placed every frame from the 6 axis tips: centre = midpoint, half-axes = tip - centre -> scale / rotate / move.
 Lines = boxes, path, trail; points = transition / start / end markers, ellipsoid. clear_points() also removes the markers,
 so they are redrawn with every ellipsoid frame.
-Look (colours, widths) = mapping/view_map.py (all boxes) and mapping/view_path_boxes.py / single_drone_fpp_path.py (rest).
 """
 import carb
 import numpy as np
@@ -20,8 +19,8 @@ from isaacsim.util.debug_draw import _debug_draw
 
 BOX_COLORS = [(0.12, 0.47, 0.71, 1), (1.0, 0.5, 0.05, 1), (0.17, 0.63, 0.17, 1), (0.84, 0.15, 0.16, 1), (0.58, 0.4, 0.74, 1),
               (0.55, 0.34, 0.29, 1), (0.89, 0.47, 0.76, 1), (0.5, 0.5, 0.5, 1), (0.74, 0.74, 0.13, 1), (0.09, 0.75, 0.81, 1)]
-ALL_BOX_WIDTH = 2.0                                # all free boxes (as view_map.py)
-PATH_BOX_WIDTH = 3.0                               # boxes the path passes through (as view_path_boxes.py)
+ALL_BOX_WIDTH = 2.0                                # all free boxes
+PATH_BOX_WIDTH = 3.0                               # boxes the path passes through
 PATH_COLOR = (1.0, 0.0, 1.0, 1.0)                  # magenta: planned path
 LINE_WIDTH = 5                                     # path + trail
 PATH_STRIDE = 10                                   # draw every 10th path sample (0.1 s at dt 0.01)

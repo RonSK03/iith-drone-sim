@@ -101,7 +101,7 @@ class App:
             path_npz = plan_path.plan(world, TR["start_point"], TR["end_point"], P["T"], P["alpha"], P["dt"])
             path = np.load(path_npz)
 
-        # 5. Drone (before drawing, as in single_drone_fpp_path.py: Pegasus World, then spawn, then draw, then reset)
+        # 5. Drone (before drawing: Pegasus World, then spawn, then draw, then reset)
         self.drone = None
         if RUN["run_drone"]:
             from omni.isaac.core.world import World

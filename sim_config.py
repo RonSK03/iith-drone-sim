@@ -101,8 +101,8 @@ RUN = {
     "show_all_boxes": False,              # every free box of the map (can be combined with the two above)
     # drone
     "run_drone": True,                    # spawn the Iris and fly the path; False = view only, physics not played
-    "show_ellipse_points": False,         # KF ellipsoid as yellow ring points + magenta axis tips; needs run_drone
-    "show_ellipse_translucent": True,     # KF ellipsoid as a see-through shell (ELLIPSOID colour / opacity); needs run_drone
+    "show_ellipse_points": True,         # KF ellipsoid as yellow ring points + magenta axis tips; needs run_drone
+    "show_ellipse_translucent": False,     # KF ellipsoid as a see-through shell (ELLIPSOID colour / opacity); needs run_drone
     "show_trail": True,                   # flown trail (blue); needs run_drone
     "loop": True,                         # after hovering at the goal, respawn at the start and fly again; needs run_drone
 }
@@ -111,7 +111,7 @@ RUN = {
 # Position controller used by internal_controller.py (same for all drones).
 # "controller" = file name in controllers/ without .py ("nonlinear_controller", later "mpc").
 # Kp/Kd/Ki = nonlinear_controller gains (old NonlinearController defaults). A Kp/Kd/Ki passed to
-# InternalController(...) overrides these (the main_files scripts pass Ki=[0.5, 0.5, 0.5]).
+# InternalController(...) overrides these (drone/fpp_drone.py passes Ki=[0.5, 0.5, 0.5]).
 CONTROLLER = {
     "controller": "mpc",
     "Kp": [10.0, 10.0, 10.0],
