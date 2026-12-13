@@ -15,16 +15,9 @@ SIM_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WS_ROOT = os.path.dirname(SIM_ROOT)
 sys.path[:0] = [os.path.join(WS_ROOT, "pylibs"), os.path.join(SIM_ROOT, "fastpathplanning"), SIM_ROOT]
 import fastpathplanning as fpp  # noqa: E402
-from sim_config import TRAJECTORY  # noqa: E402
+from sim_config import TRAJECTORY, PLANNING, RUN  # noqa: E402
 
-# ---------------- settings: edit these ----------------
-WORLD = "single_drone_test_world"  # uses results/map_<WORLD>.npz
-START = TRAJECTORY["start_point"]  # set in sim_config.py
-GOAL = TRAJECTORY["end_point"]
-T = 20.0                           # total flight time [s]
-ALPHA = [0, 0, 1]                  # cost weights on |velocity|^2, |accel|^2, |jerk|^2 -> minimum jerk
-DT = 0.01                          # sampling step for the saved trajectory [s]
-# -------------------------------------------------------
+# Settings are in sim_config.py: world = RUN["world"], start / goal = TRAJECTORY, T / alpha / dt = PLANNING.
 
 
 def inside_any(q, L, U, tol=1e-6):
@@ -73,17 +66,21 @@ def plot_path(path_png, d, t, p, v, a, title):
     plt.close(fig)
 
 
-def main():
+def plan(world, start, goal, T, alpha, dt):
+    """FPP path through the free boxes of results/map_<world>.npz from start to goal (hover to hover), duration T.
+    Saves results/path_<world>.npz (t, p, v, a, j every dt, box_ids, junctions, ...) + .png. Returns the npz path.
+    Raises RuntimeError if start / goal are outside the free boxes or no path is found."""
+    WORLD, T, ALPHA, DT = world, float(T), list(alpha), float(dt)
     map_npz = os.path.join(SIM_ROOT, "results", f"map_{WORLD}.npz")
     out_npz = os.path.join(SIM_ROOT, "results", f"path_{WORLD}.npz")
     out_png = os.path.join(SIM_ROOT, "results", f"path_{WORLD}.png")
     d = np.load(map_npz)
     L, U = d["L"], d["U"]
-    start, goal = np.array(START, float), np.array(GOAL, float)
+    start, goal = np.array(start, float), np.array(goal, float)
     print(f"[PLAN] map {map_npz}: {len(L)} boxes", flush=True)
     for name, q in (("START", start), ("GOAL", goal)):
         if not inside_any(q, L, U):
-            sys.exit(f"[PLAN] {name} {q} is not inside any free box (obstacle, padding or outside region) - move it")
+            raise RuntimeError(f"[PLAN] {name} {q} is not inside any free box (obstacle, padding or outside region) - move it")
 
     t0 = time.time()
     S = fpp.SafeSet(L, U, verbose=False)
@@ -93,7 +90,7 @@ def main():
     path = fpp.plan(S, start, goal, T, ALPHA, der_init=hover, der_term=hover, verbose=False)
     t_plan = time.time() - t0
     if path is None:
-        sys.exit("[PLAN] fpp found no path (start and goal not connected)")
+        raise RuntimeError("[PLAN] fpp found no path (start and goal not connected)")
     print(f"[PLAN] SafeSet {t_set:.2f} s, plan {t_plan:.2f} s, {len(path.beziers)} Bezier pieces", flush=True)
 
     vel = path.derivative(); acc = vel.derivative(); jerk = acc.derivative()
@@ -115,7 +112,7 @@ def main():
     piece_boxes = [[k for k in range(len(L)) if np.all(b.points >= L[k] - 1e-6) and np.all(b.points <= U[k] + 1e-6)]
                    for b in path.beziers]
     if any(not ids for ids in piece_boxes):
-        sys.exit("[PLAN] a path piece is inside no box - should not happen, check fpp output")
+        raise RuntimeError("[PLAN] a path piece is inside no box - should not happen, check fpp output")
     box_ids = list(dict.fromkeys(k for ids in piece_boxes for k in ids))  # path order, no repeats
     # Transition points: piece i ends where piece i+1 starts; fpp puts that point in the overlap of their boxes.
     junctions = np.array([b.points[-1] for b in path.beziers[:-1]]).reshape(-1, 3)
@@ -132,6 +129,11 @@ def main():
     plot_path(out_png, d, t, p, v, a, f"{WORLD}: {start} -> {goal}, T = {T} s, length {length:.1f} m, "
                                       f"{inside.sum()}/{len(p)} samples inside boxes")
     print(f"[PLAN] saved {out_png}", flush=True)
+    return out_npz
+
+
+def main():
+    plan(RUN["world"], TRAJECTORY["start_point"], TRAJECTORY["end_point"], PLANNING["T"], PLANNING["alpha"], PLANNING["dt"])
 
 
 if __name__ == "__main__":

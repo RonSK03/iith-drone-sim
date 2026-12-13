@@ -60,8 +60,48 @@ MAPPING = {
 # Must lie inside the free boxes of the map (>= MAPPING padding from walls/pillars on each axis).
 # World scaled x2 on 2026-12-10 (28x28x6 m): points = 2x the old [6,-6,1.5] / [-6,6,1.5].
 TRAJECTORY = {
-    "start_point": [12.0, -12.0, 3.0],
-    "end_point": [-12.0, 12.0, 3.0],
+    "start_point": [-12.0, -12.0, 3.0],      # other diagonal; previous: [12, -12, 3] -> [-12, 12, 3]
+    "end_point": [12.0, 12.0, 3.0],
+}
+
+
+# FPP planner settings (planning/plan_path.py), used when RUN["planner"] = "fpp".
+PLANNING = {
+    "T": 10.0,                 # [s] total flight time
+    "alpha": [0, 0, 1],        # cost weights on |velocity|^2, |accel|^2, |jerk|^2 -> minimum jerk
+    "dt": 0.01,                # [s] sampling step of the saved trajectory
+}
+
+
+# Worlds: file worlds/<name>.usd. Per world:
+#   region  box scanned for the map [m] (mapping/voxel_map.py); its border counts as a wall
+#   camera  starting view of the stream: eye -> target [m] (move it with the mouse afterwards)
+WORLDS = {
+    "single_drone_test_world": {                                    # 28 x 28 x 6 m arena (scaled x2)
+        "region": {"min": [-14.0, -14.0, 0.0], "max": [14.0, 14.0, 6.0]},
+        "camera": {"eye": [20.0, -20.0, 20.0], "target": [0.0, 0.0, 2.0]},
+    },
+    "warehouse_modified": {                                         # room 7.7 x 30 x 8 m (old FLIGHT_REGION, 2026-12-04)
+        "region": {"min": [-1.10, -7.97, 0.3], "max": [6.63, 22.11, 7.5]},
+        "camera": {"eye": [16.0, -14.0, 14.0], "target": [2.77, 7.07, 3.0]},   # from above the -y/+x corner -> room centre
+    },
+}
+
+
+# What main.py runs. World map results/map_<world>.npz is built only if it does not exist yet
+# (delete it to rebuild, e.g. after changing MAPPING padding). The path is re-planned every run.
+RUN = {
+    "world": "single_drone_test_world",   # a WORLDS key -> worlds/<world>.usd + its region + camera
+    "planner": "fpp",                     # "fpp" or None (no path; then no path view and no drone)
+    # viewer
+    "show_path": True,                    # planned path + transition points + start / end
+    "show_path_boxes": True,              # the path AND the free boxes it passes through
+    "show_all_boxes": False,              # every free box of the map (can be combined with the two above)
+    # drone
+    "run_drone": True,                    # spawn the Iris and fly the path; False = view only, physics not played
+    "show_ellipse": True,                 # KF position ellipsoid (sim_config ELLIPSOID k_sigma); needs run_drone
+    "show_trail": True,                   # flown trail (blue); needs run_drone
+    "loop": True,                         # after hovering at the goal, respawn at the start and fly again; needs run_drone
 }
 
 
