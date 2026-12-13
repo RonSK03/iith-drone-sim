@@ -90,7 +90,7 @@ MPC = {
         "stage_velocity":    {"use": True,  "weight": [1.0, 1.0, 1.0]},      # Q_v, k = 1..N-1
         "terminal_position": {"use": True,  "weight": [50.0, 50.0, 50.0]},   # P_p = 5 x Q_p, k = N
         "terminal_velocity": {"use": True,  "weight": [5.0, 5.0, 5.0]},    # P_v = 5 x Q_v, k = N
-        "input":             {"use": True,  "weight": [0.01, 0.01, 0.01]},   # R      effort: u^T R u (0.01 -> y oscillation, 0.1 -> clean 9-14 cm, live 2026-12-12)
+        "input":             {"use": True,  "weight": [0.1, 0.1, 0.1]},      # R      effort: u^T R u (0.01 -> y oscillation, 0.1 -> clean 9-14 cm, live 2026-12-12)
         "input_deviation":   {"use": False, "weight": None},                 # R_ref  feed-forward: (u - a_ref)^T R_ref (u - a_ref)
         "input_rate":        {"use": False, "weight": None},                 # R_du   (u_k - u_{k-1})^T R_du (u_k - u_{k-1})
     },
