@@ -67,11 +67,33 @@ TRAJECTORY = {
 }
 
 
-# FPP planner settings (planning/plan_path.py), used when RUN["planner"] = "fpp".
+# Path settings, used by both planners (planning/plan_gcs.py and planning/plan_path.py).
 PLANNING = {
     "T": 10.0,                 # [s] total flight time
     "alpha": [0, 0, 1],        # cost weights on |velocity|^2, |accel|^2, |jerk|^2 -> minimum jerk
     "dt": 0.01,                # [s] sampling step of the saved trajectory
+}
+
+
+# IRIS free sets (mapping/iris_sets.py), used by RUN["show_all_sets"] and by planner "gcs". New seeds (in no obstacle, in no set) are
+# picked until this much is covered. Changing a value here or the map grows the sets again at the next start.
+IRIS = {
+    "coverage": 0.99,          # stop when this fraction of the free space is in a set (and all sets are connected)
+    "max_sets": 100,           # stop here at the latest
+}
+
+
+# How the IRIS sets look in the viewer (viewer/sets_view.py), used when RUN["show_all_sets"] is on.
+IRIS_VIEW = {
+    "opacity": 0.15,           # 0 = edges only, 1 = solid
+}
+
+
+# GCS planner (planning/plan_gcs.py), used when RUN["planner"] = "gcs".
+GCS = {
+    "max_rounded_paths": 1000, # candidate set sequences tried after the convex relaxation; the shortest one wins (10 missed
+                               # the best route: 41.4 instead of 38.0 m)
+    "time_iterations": 30,     # max iterations when optimising how T is split over the pieces
 }
 
 
@@ -94,17 +116,19 @@ WORLDS = {
 # (delete it to rebuild, e.g. after changing MAPPING padding). The path is re-planned every run.
 RUN = {
     "world": "single_drone_test_world",   # a WORLDS key -> worlds/<world>.usd + its region + camera
-    "planner": "fpp",                     # "fpp" or None (no path; then no path view and no drone)
+    "planner": "gcs",                    # "gcs" (IRIS sets), "fpp" (boxes) or None (no path; then no path view and no drone)
     # viewer
-    "show_path": True,                    # planned path + transition points + start / end
-    "show_path_boxes": True,              # the path AND the free boxes it passes through
-    "show_all_boxes": False,              # every free box of the map (can be combined with the two above)
+    "show_path": True,                     # planned path + transition points + start / end
+    "show_both_paths": True,              # GCS path (magenta) AND FPP path (black); the drone flies the one in "planner"
+    "show_path_boxes": False,              # the path AND the free sets (IRIS sets / boxes) it passes through
+    "show_all_boxes": False,               # every free box of the map (can be combined with the others)
+    "show_all_sets": True,                # every IRIS set of the map + its seed (white dot); needs no planner
     # drone
-    "run_drone": True,                    # spawn the Iris and fly the path; False = view only, physics not played
-    "show_ellipse_points": True,         # KF ellipsoid as yellow ring points + magenta axis tips; needs run_drone
+    "run_drone": False,                    # spawn the Iris and fly the path; False = view only, physics not played
+    "show_ellipse_points": False,         # KF ellipsoid as yellow ring points + magenta axis tips; needs run_drone
     "show_ellipse_translucent": False,     # KF ellipsoid as a see-through shell (ELLIPSOID colour / opacity); needs run_drone
-    "show_trail": True,                   # flown trail (blue); needs run_drone
-    "loop": True,                         # after hovering at the goal, respawn at the start and fly again; needs run_drone
+    "show_trail": False,                   # flown trail (blue); needs run_drone
+    "loop": False,                         # after hovering at the goal, respawn at the start and fly again; needs run_drone
 }
 
 

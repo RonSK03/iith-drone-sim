@@ -1,6 +1,6 @@
 """Debug-draw overlays for sim/main.py (isaacsim.util.debug_draw). Import only after SimulationApp has started.
 
-Overlay(L, U, path, show_path, show_path_boxes, show_all_boxes):
+Overlay(sets, path, show_path, show_path_boxes, all_sets, seeds):
     draw_static()            clear everything, draw the switched-on static layers (all boxes / path boxes / path)
     draw_ellipsoid_points(tips, rings)   clear points, redraw the markers + ellipsoid rings / axis tips
     update_trail(p)          add a trail segment once the drone moved TRAIL_MIN_STEP
@@ -21,11 +21,13 @@ BOX_COLORS = [(0.12, 0.47, 0.71, 1), (1.0, 0.5, 0.05, 1), (0.17, 0.63, 0.17, 1),
               (0.55, 0.34, 0.29, 1), (0.89, 0.47, 0.76, 1), (0.5, 0.5, 0.5, 1), (0.74, 0.74, 0.13, 1), (0.09, 0.75, 0.81, 1)]
 ALL_BOX_WIDTH = 2.0                                # all free boxes
 PATH_BOX_WIDTH = 3.0                               # boxes the path passes through
-PATH_COLOR = (1.0, 0.0, 1.0, 1.0)                  # magenta: planned path
+# planned path, one colour per planner (none of the BOX_COLORS)
+PATH_COLORS = {"gcs": (1.0, 0.0, 1.0, 1.0), "fpp": (0.0, 0.0, 0.0, 1.0)}   # magenta, black
 LINE_WIDTH = 5                                     # path + trail
 PATH_STRIDE = 10                                   # draw every 10th path sample (0.1 s at dt 0.01)
 JUNCTION_COLOR = (1.0, 1.0, 0.0, 1.0)              # yellow: transition points in the box overlaps
 JUNCTION_SIZE = 25
+SEED_COLOR, SEED_SIZE = (1.0, 1.0, 1.0, 1.0), 12   # white: IRIS seeds
 START_COLOR, END_COLOR, END_SIZE = (0, 1, 0, 1), (1, 0, 0, 1), 20
 TRAIL_COLOR = (31 / 255, 119 / 255, 180 / 255, 1)  # blue: flown path
 TRAIL_MIN_STEP = 0.02                              # [m] new trail segment once the drone moved this far
@@ -58,12 +60,16 @@ def ellipsoid_points(mu, Sigma, k, n=N_RING):
 
 
 class Overlay:
-    def __init__(self, L, U, path, show_path, show_path_boxes, show_all_boxes):
-        """L, U free boxes of the map; path = loaded path npz or None. show_path_boxes also draws the path."""
-        self.L, self.U, self.path = L, U, path
+    def __init__(self, sets, path, show_path, show_path_boxes, all_sets, seeds=None, planner="gcs", other_paths=None):
+        """planner = who made path (its colour); other_paths = {planner: path npz} drawn as extra lines.
+        seeds = points to mark white (IRIS seeds of the sets that are drawn). sets = the free sets the path box_ids point into (FPP boxes or
+        IRIS sets), all_sets = the ones to draw always; each set = its edges (starts, ends). path = loaded path npz or None. show_path_boxes also draws the path."""
+        self.sets, self.path = sets, path
+        self.planner, self.other_paths = planner, other_paths or {}
         self.show_path = bool(show_path or show_path_boxes) and path is not None
         self.show_path_boxes = bool(show_path_boxes) and path is not None
-        self.show_all_boxes = bool(show_all_boxes)
+        self.all_sets = all_sets
+        self.seeds = [] if seeds is None else [tuple(map(float, q)) for q in seeds]
         self.draw = _debug_draw.acquire_debug_draw_interface()
         self.trail_last = None
 
@@ -72,22 +78,23 @@ class Overlay:
         self.draw.clear_lines()
         self.draw.clear_points()
         self.trail_last = None
-        if self.show_all_boxes:
-            for n, (l, u) in enumerate(zip(self.L, self.U)):
-                s, e = box_edges(l, u)
-                self.draw.draw_lines(s, e, [BOX_COLORS[n % len(BOX_COLORS)]] * len(s), [ALL_BOX_WIDTH] * len(s))
+        for n, (s, e) in enumerate(self.all_sets):
+            self.draw.draw_lines(s, e, [BOX_COLORS[n % len(BOX_COLORS)]] * len(s), [ALL_BOX_WIDTH] * len(s))
         if self.show_path_boxes:
             for n, k in enumerate(self.path["box_ids"]):
-                s, e = box_edges(self.L[k], self.U[k])
+                s, e = self.sets[k]
                 self.draw.draw_lines(s, e, [BOX_COLORS[n % len(BOX_COLORS)]] * len(s), [PATH_BOX_WIDTH] * len(s))
         if self.show_path:
-            p = self.path["p"][::PATH_STRIDE]
-            self.draw.draw_lines([tuple(q) for q in p[:-1]], [tuple(q) for q in p[1:]],
-                                 [PATH_COLOR] * (len(p) - 1), [LINE_WIDTH] * (len(p) - 1))
+            for name, path in [*self.other_paths.items(), (self.planner, self.path)]:
+                p = path["p"][::PATH_STRIDE]
+                self.draw.draw_lines([tuple(q) for q in p[:-1]], [tuple(q) for q in p[1:]],
+                                     [PATH_COLORS[name]] * (len(p) - 1), [LINE_WIDTH] * (len(p) - 1))
         self.draw_markers()
 
     def draw_markers(self):
-        """Transition points + start / end (points; redrawn after every clear_points)."""
+        """Transition points + start / end + IRIS seeds (points; redrawn after every clear_points)."""
+        if self.seeds:
+            self.draw.draw_points(self.seeds, [SEED_COLOR] * len(self.seeds), [SEED_SIZE] * len(self.seeds))
         if not self.show_path:
             return
         j = self.path["junctions"]

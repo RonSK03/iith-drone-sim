@@ -28,7 +28,8 @@ def sample(curve, ts):
     return np.array([curve(t) for t in ts])
 
 
-def plot_path(path_png, d, t, p, v, a, title):
+def plot_path(path_png, d, t, p, v, a, title, outlines=None):
+    """outlines = (n, 2) polygons to draw (IRIS sets of the GCS path); None = the free boxes."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -45,14 +46,17 @@ def plot_path(path_png, d, t, p, v, a, title):
     ax = fig.add_axes([0.04, 0.07, 0.52, 0.85])
     ax.imshow(img.T, origin="lower", extent=ext, interpolation="nearest", vmin=0, vmax=2,
               cmap=matplotlib.colors.ListedColormap(["white", "#c8c8c8", "#202020"]))
-    for l, u in zip(L, U):
-        ax.add_patch(Rectangle(l[:2], *(u[:2] - l[:2]), fill=False, lw=0.5, ec="#7aa6d6"))
+    if outlines is None:
+        for l, u in zip(L, U):
+            ax.add_patch(Rectangle(l[:2], *(u[:2] - l[:2]), fill=False, lw=0.5, ec="#7aa6d6"))
+    for q in outlines or []:
+        ax.fill(*q.T, fc=(0.48, 0.65, 0.84, 0.15), ec="#7aa6d6", lw=1.0)
     sc = ax.scatter(p[:, 0], p[:, 1], c=t, s=4, cmap="viridis", zorder=3)
     ax.plot(*p[0, :2], "go", ms=10, zorder=4, label="start")
     ax.plot(*p[-1, :2], "r*", ms=14, zorder=4, label="goal")
     fig.colorbar(sc, ax=ax, fraction=0.04, label="t [s]")
     ax.set_aspect("equal"); ax.legend(loc="upper left")
-    ax.set_title(f"top view (slice z = {o[2] + (k + 0.5) * res:.2f} m): black obstacle, grey padding, blue boxes")
+    ax.set_title(f"top view (slice z = {o[2] + (k + 0.5) * res:.2f} m): black obstacle, grey padding, blue = free sets")
     ax.set_xlabel("x [m]"); ax.set_ylabel("y [m]")
 
     rows = [("z [m]", p[:, 2]), ("|v| [m/s]", np.linalg.norm(v, axis=1)), ("|a| [m/s^2]", np.linalg.norm(a, axis=1))]
@@ -66,14 +70,15 @@ def plot_path(path_png, d, t, p, v, a, title):
     plt.close(fig)
 
 
-def plan(world, start, goal, T, alpha, dt):
+def plan(world, start, goal, T, alpha, dt, name=None):
     """FPP path through the free boxes of results/map_<world>.npz from start to goal (hover to hover), duration T.
     Saves results/path_<world>.npz (t, p, v, a, j every dt, box_ids, junctions, ...) + .png. Returns the npz path.
+    name = other file name than path_<world> (RUN["show_both_paths"]).
     Raises RuntimeError if start / goal are outside the free boxes or no path is found."""
     WORLD, T, ALPHA, DT = world, float(T), list(alpha), float(dt)
     map_npz = os.path.join(SIM_ROOT, "results", f"map_{WORLD}.npz")
-    out_npz = os.path.join(SIM_ROOT, "results", f"path_{WORLD}.npz")
-    out_png = os.path.join(SIM_ROOT, "results", f"path_{WORLD}.png")
+    out_npz = os.path.join(SIM_ROOT, "results", f"{name or 'path_' + WORLD}.npz")
+    out_png = os.path.join(SIM_ROOT, "results", f"{name or 'path_' + WORLD}.png")
     d = np.load(map_npz)
     L, U = d["L"], d["U"]
     start, goal = np.array(start, float), np.array(goal, float)

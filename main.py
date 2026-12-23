@@ -2,14 +2,17 @@
 """
 | File: main.py
 | The one entry point. What runs is set in sim_config.py:
-|   RUN        world, planner, viewer flags (show_path / show_path_boxes / show_all_boxes), drone flags
+|   RUN        world, planner, viewer flags (show_path / show_path_boxes / show_all_boxes / show_all_sets), drone flags
 |              (run_drone / show_ellipse_points / show_ellipse_translucent / show_trail / loop)
-|   TRAJECTORY start / end point,  PLANNING  FPP T / alpha / dt,  MAPPING padding,
+|   TRAJECTORY start / end point,  PLANNING  T / alpha / dt,  IRIS / GCS,  MAPPING padding,
 |   CONTROLLER / MPC position controller,  SENSORS / FILTER / ELLIPSOID  KF + ellipsoid
 | Pipeline:
 |   1. open worlds/<world>.usd
 |   2. map:  results/map_<world>.npz, built from the open stage only if it does not exist (mapping/build_map.py)
-|   3. plan: planner "fpp" -> results/path_<world>.npz, re-planned every run (planning/plan_path.py)
+|   3. plan -> results/path_<world>.npz, re-planned every run
+|      planner "gcs": IRIS sets results/iris_<world>.npz (mapping/iris_sets.py, grown if missing / out of date)
+|                     -> GCS (planning/plan_gcs.py)
+|      planner "fpp": free boxes of the map -> fastpathplanning (planning/plan_path.py)
 |   4. view: draw the switched-on layers (viewer/draw.py)
 |   5. drone (run_drone): Iris at the path start flies the path (drone/fpp_drone.py), KF ellipsoid / trail / loop.
 |      Control uses SENSORS ONLY: KF mean (IMU + GPS) for p, v; IMU orientation + gyro for attitude.
@@ -27,7 +30,7 @@ SIM_ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [SIM_ROOT, os.path.join(SIM_ROOT, "mapping"), os.path.join(SIM_ROOT, "planning")]
 import sim_config  # noqa: E402
 
-PLANNERS = ("fpp",)
+PLANNERS = ("gcs", "fpp")
 
 
 def check_run(run):
@@ -41,9 +44,11 @@ def check_run(run):
     if run["planner"] is not None and run["planner"] not in PLANNERS:
         errors.append(f"planner {run['planner']!r} unknown (use one of {PLANNERS} or None)")
     if run["planner"] is None:
-        for k in ("show_path", "show_path_boxes", "run_drone"):
+        for k in ("show_path", "show_path_boxes", "show_both_paths", "run_drone"):
             if run[k]:
                 errors.append(f"{k} needs a planner (planner is None)")
+    if run["show_both_paths"] and not (run["show_path"] or run["show_path_boxes"]):
+        errors.append("show_both_paths needs show_path")
     if not run["run_drone"]:
         for k in ("show_ellipse_points", "show_ellipse_translucent", "show_trail", "loop"):
             if run[k]:
@@ -70,7 +75,7 @@ from isaacsim.core.utils.stage import open_stage  # noqa: E402
 from isaacsim.core.utils.viewports import set_camera_view  # noqa: E402
 
 import voxel_map as vm  # noqa: E402
-from viewer.draw import Overlay, TranslucentEllipsoid, ellipsoid_points  # noqa: E402
+from viewer.draw import Overlay, TranslucentEllipsoid, box_edges, ellipsoid_points  # noqa: E402
 
 
 class App:
@@ -94,12 +99,15 @@ class App:
         print(f"[MAP] {map_npz}: {len(L)} boxes, padding {meta['padding']}", flush=True)
 
         # 3. Plan
-        path, path_npz = None, None
-        if RUN["planner"] == "fpp":
-            import plan_path
-            P, TR = sim_config.PLANNING, sim_config.TRAJECTORY
-            path_npz = plan_path.plan(world, TR["start_point"], TR["end_point"], P["T"], P["alpha"], P["dt"])
+        path, path_npz, other_paths = None, None, {}
+        if RUN["planner"] is not None:
+            path_npz = self.plan(RUN["planner"])
             path = np.load(path_npz)
+            if RUN["show_both_paths"]:             # view only: own file, the drone flies path_npz
+                for other in PLANNERS:
+                    if other != RUN["planner"]:
+                        other_paths[other] = np.load(self.plan(other, f"path_{world}_{other}"))
+                print(f"[VIEW] paths shown: {[RUN['planner'], *other_paths]}", flush=True)
 
         # 5. Drone (before drawing: Pegasus World, then spawn, then draw, then reset)
         self.drone = None
@@ -122,7 +130,21 @@ class App:
         set_camera_view(eye=np.array(cam["eye"]), target=np.array(cam["target"]))
 
         # 4. View
-        self.overlay = Overlay(L, U, path, RUN["show_path"], RUN["show_path_boxes"], RUN["show_all_boxes"])
+        boxes = [box_edges(l, u) for l, u in zip(L, U)]
+        sets, seeds = [], []
+        if RUN["show_all_sets"] or RUN["planner"] == "gcs":
+            import iris_sets
+            from viewer.sets_view import SetFaces, set_edges
+            iris, iris_seeds = iris_sets.load_or_build(world)
+            sets = set_edges(iris)
+        if RUN["show_all_sets"]:
+            seeds = iris_seeds
+            if sim_config.IRIS_VIEW["opacity"] > 0:
+                SetFaces(iris, range(len(iris)), sim_config.IRIS_VIEW["opacity"])
+            print(f"[VIEW] {len(iris)} IRIS sets shown", flush=True)
+        self.overlay = Overlay(sets if RUN["planner"] == "gcs" else boxes, path, RUN["show_path"], RUN["show_path_boxes"],
+                               (boxes if RUN["show_all_boxes"] else []) + (sets if RUN["show_all_sets"] else []), seeds,
+                               RUN["planner"], other_paths)
         self.overlay.draw_static()
         self.shell = None
         if self.drone is not None and RUN["show_ellipse_translucent"]:
@@ -133,6 +155,16 @@ class App:
 
         if self.drone is not None:
             self.world.reset()
+
+    @staticmethod
+    def plan(planner, name=None):
+        """Run one planner with the sim_config settings -> its path npz (results/<name>.npz, default path_<world>)."""
+        if planner == "gcs":
+            import plan_gcs as module
+        else:
+            import plan_path as module
+        P, TR = sim_config.PLANNING, sim_config.TRAJECTORY
+        return module.plan(RUN["world"], TR["start_point"], TR["end_point"], P["T"], P["alpha"], P["dt"], name)
 
     def update_ellipsoid(self):
         """Draw the controller's own KF estimate; [ELL] compares it with the true position (scoring)."""
