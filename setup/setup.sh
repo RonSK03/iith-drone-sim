@@ -10,6 +10,7 @@ IMAGE=iith-drone-sim:5.1.0
 PEGASUS_COMMIT=e13dc659686b09fffb05275988b70e5dc66983da      # 2026-07-24, still version 5.1.0
 # numpy / scipy must equal the versions bundled with Isaac Sim 5.1.0
 PYLIBS="numpy==1.26.0 scipy==1.15.3 cvxpy==1.7.5 clarabel==0.11.1 networkx==3.6.1 osqp==1.1.3 scs==3.4.0"
+DRAKE="drake==1.51.1 Mosek==11.1.2"
 say() { echo "[SETUP] $*"; }
 die() { echo "[SETUP] ERROR: $*" >&2; exit 1; }
 apt_get() { sudo env DEBIAN_FRONTEND=noninteractive apt-get "$@"; }
@@ -72,10 +73,18 @@ if [ "$(cat "$WS/pylibs/.versions" 2>/dev/null)" != "$PYLIBS" ]; then
   mv "$WS/pylibs.new" "$WS/pylibs"
 fi
 
+# Drake (IRIS + GCS). --no-deps: it must not bring its own numpy / matplotlib; Mosek = a library it links to (no license needed)
+if [ "$(cat "$WS/pylibs/.drake" 2>/dev/null)" != "$DRAKE" ]; then
+  sudo docker run --rm --entrypoint bash -v "$WS/pylibs:/pylibs" "$IMAGE" -c \
+    "/isaac-sim/python.sh -m pip install -q --no-cache-dir --no-deps --upgrade --target /pylibs $DRAKE && chown -R $(id -u):$(id -g) /pylibs"
+  echo "$DRAKE" > "$WS/pylibs/.drake"
+fi
+
 say "6/6 check"
 sudo docker run --rm --gpus all --entrypoint bash -v "$WS/pylibs:/pylibs" "$IMAGE" -c '
   nvidia-smi -L && PYTHONPATH=/pylibs /isaac-sim/python.sh -c "
 import cvxpy as cp
 x = cp.Variable(); cp.Problem(cp.Minimize((x - 1)**2)).solve(solver=\"CLARABEL\"); assert abs(x.value - 1) < 1e-4
-print(\"cvxpy\", cp.__version__, \"CLARABEL ok\")"' || die "check failed"
+print(\"cvxpy\", cp.__version__, \"CLARABEL ok\")
+from pydrake.geometry.optimization import Iris; from pydrake.planning import GcsTrajectoryOptimization; print(\"drake ok\")"' || die "check failed"
 say "DONE. Next: ./setup/run.sh test   then   ./setup/run.sh stream"

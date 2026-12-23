@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run main.py (settings: sim_config.py) in the Isaac Sim container, in the background.
-#   ./setup/run.sh test          one headless lap, no ports open, then stop; exit 0 = the drone flew the lap
+#   ./setup/run.sh test          one headless lap (view only if run_drone is False), no ports open, then stop; exit 0 = ok
 #   ./setup/run.sh stream [ip]   run + WebRTC livestream, reachable only from <ip> (default: the SSH client's IP)
 #   ./setup/run.sh status        running? last tracking lines, viewer connected?
 #   ./setup/run.sh logs | stop | shell
@@ -45,9 +45,9 @@ case "${1:-}" in
     res=$(mktemp -d)
     launch $TEST 127.0.0.1 -v "$res:$C/sim/results"
     echo "starting (first start compiles shaders, takes longer) ..."
-    wait_for $TEST '^\[TRK\] respawn' "${TIMEOUT:-540}" || { echo "TEST FAILED"; exit 1; }
-    sudo docker logs $TEST 2>&1 | grep -E '^\[TRK\]' | cut -c1-180
-    echo "TEST OK" ;;
+    wait_for $TEST '^\[TRK\] respawn|^\[RUN\] view only' "${TIMEOUT:-540}" || { echo "TEST FAILED"; exit 1; }
+    if sudo docker logs $TEST 2>&1 | grep -E '^\[TRK\]' | cut -c1-180; then echo "TEST OK"
+    else echo "TEST OK (view only: sim_config.RUN run_drone is False, no lap flown)"; fi ;;
   stream)
     ip="${2:-${SSH_CONNECTION:-}}"; ip="${ip%% *}"
     [ -n "$ip" ] || { echo "no SSH client IP found: ./setup/run.sh stream <ip of the computer you watch from>" >&2; exit 1; }
