@@ -1,5 +1,17 @@
 # IITH drone sim
 
+## Setup
+
+Fresh Ubuntu machine with an NVIDIA RTX GPU (the scripts accept NVIDIA's Isaac Sim license):
+
+    ./setup/setup.sh          # Docker, Isaac Sim 5.1.0, Pegasus, solver libraries
+    ./setup/run.sh test       # one headless lap
+    ./setup/run.sh stream     # livestream, only reachable from your IP
+
+Claude Code reads `CLAUDE.md` and does this by itself.
+
+## Code
+
 One entry point: `main.py`. What runs is set in `sim_config.py` (`RUN`). Run in the container (needs env `PUBLIC_IP`):
 
     cd /tmp && /isaac-sim/python.sh -B /isaac-sim/drone_ws/sim/main.py --/app/livestream/publicEndpointAddress=$PUBLIC_IP --/app/livestream/port=49100
