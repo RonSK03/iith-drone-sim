@@ -69,12 +69,15 @@ Single steps, without a stream running (`map` needs `--gpus all`, the other two 
 - Commits: author = the user's GitHub name + GitHub no-reply address (`gh api user` gives login and id), set for this repo only.
   Commit and push only when asked.
 
-## Status (2026-12-23)
+## Status (2026-12-25)
 - Works: voxel map, IRIS sets, both planners, all overlays, MPC flight with KF, livestream, one-command setup.
 - `single_drone_test_world`: 32 IRIS sets, 99.2 % covered. `warehouse_modified`: map and 33 sets built and checked, no flight tried.
-- Config as left: view only. Planner GCS, both paths and all sets shown, drone off.
+- Config as left: drone flies the GCS path on the MPC in a loop. Shown: GCS path, only the sets it uses, trail, translucent KF ellipsoid.
+- `show_path_boxes` with `show_both_paths`: each path gets its own sets / boxes, in the colour of its path.
 - Default start / goal, T = 10 s: GCS 38.9 m, jerk cost 875; FPP 39.9 m, jerk cost 266. GCS takes a narrow gap between two pillars.
-- Test laps on GCS paths: tracking error up to 2.5 m, more than the 1.65 m side padding. Collisions were not checked.
+- Test laps on GCS paths: tracking error up to 2.5 m, more than the 1.65 m side padding. 4 laps on 2026-12-25: peaks 1.4-2.1 m, closest
+  logged position about 0.5 m from a wall, near the goal (1 Hz log, drone centre). Contact between samples was not checked.
+- MPC solve time rose from 1.0 to about 4.5 ms over 3 looped laps; cause not looked into. A restart resets it.
 
 Next steps (ideas, nothing decided):
 - Before flying GCS: raise `PLANNING["T"]` (about 15 s), or make GCS prefer wide, smooth routes instead of only short ones.
