@@ -62,8 +62,8 @@ def ellipsoid_points(mu, Sigma, k, n=N_RING):
 class Overlay:
     def __init__(self, sets, path, show_path, show_path_boxes, all_sets, seeds=None, planner="gcs", other_paths=None):
         """planner = who made path (its colour); other_paths = {planner: path npz} drawn as extra lines.
-        seeds = points to mark white (IRIS seeds of the sets that are drawn). sets = the free sets the path box_ids point into (FPP boxes or
-        IRIS sets), all_sets = the ones to draw always; each set = its edges (starts, ends). path = loaded path npz or None. show_path_boxes also draws the path."""
+        seeds = points to mark white (IRIS seeds of the sets that are drawn). sets = {planner: the free sets its path box_ids point into}
+        ("fpp": boxes, "gcs": IRIS sets), all_sets = the ones to draw always; each set = its edges (starts, ends). path = loaded path npz or None. show_path_boxes also draws the path."""
         self.sets, self.path = sets, path
         self.planner, self.other_paths = planner, other_paths or {}
         self.show_path = bool(show_path or show_path_boxes) and path is not None
@@ -73,6 +73,10 @@ class Overlay:
         self.draw = _debug_draw.acquire_debug_draw_interface()
         self.trail_last = None
 
+    def paths(self):
+        """(planner, path) of every path shown, the main one last (on top)."""
+        return [*self.other_paths.items(), (self.planner, self.path)]
+
     def draw_static(self):
         """Clear all lines / points (old trail too), then draw the switched-on layers."""
         self.draw.clear_lines()
@@ -81,11 +85,14 @@ class Overlay:
         for n, (s, e) in enumerate(self.all_sets):
             self.draw.draw_lines(s, e, [BOX_COLORS[n % len(BOX_COLORS)]] * len(s), [ALL_BOX_WIDTH] * len(s))
         if self.show_path_boxes:
-            for n, k in enumerate(self.path["box_ids"]):
-                s, e = self.sets[k]
-                self.draw.draw_lines(s, e, [BOX_COLORS[n % len(BOX_COLORS)]] * len(s), [PATH_BOX_WIDTH] * len(s))
+            for name, path in self.paths():
+                for n, k in enumerate(path["box_ids"]):
+                    s, e = self.sets[name][k]
+                    # two paths: boxes in the colour of their path; one path: a colour per box
+                    color = PATH_COLORS[name] if self.other_paths else BOX_COLORS[n % len(BOX_COLORS)]
+                    self.draw.draw_lines(s, e, [color] * len(s), [PATH_BOX_WIDTH] * len(s))
         if self.show_path:
-            for name, path in [*self.other_paths.items(), (self.planner, self.path)]:
+            for name, path in self.paths():
                 p = path["p"][::PATH_STRIDE]
                 self.draw.draw_lines([tuple(q) for q in p[:-1]], [tuple(q) for q in p[1:]],
                                      [PATH_COLORS[name]] * (len(p) - 1), [LINE_WIDTH] * (len(p) - 1))
@@ -97,9 +104,10 @@ class Overlay:
             self.draw.draw_points(self.seeds, [SEED_COLOR] * len(self.seeds), [SEED_SIZE] * len(self.seeds))
         if not self.show_path:
             return
-        j = self.path["junctions"]
-        if len(j):
-            self.draw.draw_points([tuple(q) for q in j], [JUNCTION_COLOR] * len(j), [JUNCTION_SIZE] * len(j))
+        for _, path in self.paths():
+            j = path["junctions"]
+            if len(j):
+                self.draw.draw_points([tuple(q) for q in j], [JUNCTION_COLOR] * len(j), [JUNCTION_SIZE] * len(j))
         p = self.path["p"]
         self.draw.draw_points([tuple(p[0]), tuple(p[-1])], [START_COLOR, END_COLOR], [END_SIZE, END_SIZE])
 

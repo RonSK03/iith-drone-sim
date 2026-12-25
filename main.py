@@ -132,7 +132,7 @@ class App:
         # 4. View
         boxes = [box_edges(l, u) for l, u in zip(L, U)]
         sets, seeds = [], []
-        if RUN["show_all_sets"] or RUN["planner"] == "gcs":
+        if RUN["show_all_sets"] or RUN["planner"] == "gcs" or "gcs" in other_paths:
             import iris_sets
             from viewer.sets_view import SetFaces, set_edges
             iris, iris_seeds = iris_sets.load_or_build(world)
@@ -142,10 +142,12 @@ class App:
             if sim_config.IRIS_VIEW["opacity"] > 0:
                 SetFaces(iris, range(len(iris)), sim_config.IRIS_VIEW["opacity"])
             print(f"[VIEW] {len(iris)} IRIS sets shown", flush=True)
-        self.overlay = Overlay(sets if RUN["planner"] == "gcs" else boxes, path, RUN["show_path"], RUN["show_path_boxes"],
+        self.overlay = Overlay({"gcs": sets, "fpp": boxes}, path, RUN["show_path"], RUN["show_path_boxes"],
                                (boxes if RUN["show_all_boxes"] else []) + (sets if RUN["show_all_sets"] else []), seeds,
                                RUN["planner"], other_paths)
         self.overlay.draw_static()
+        if RUN["show_path_boxes"]:
+            print(f"[VIEW] path boxes shown: { {n: [int(k) for k in p['box_ids']] for n, p in self.overlay.paths()} }", flush=True)
         self.shell = None
         if self.drone is not None and RUN["show_ellipse_translucent"]:
             ell = sim_config.ELLIPSOID

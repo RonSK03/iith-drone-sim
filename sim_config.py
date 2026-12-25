@@ -119,16 +119,16 @@ RUN = {
     "planner": "gcs",                    # "gcs" (IRIS sets), "fpp" (boxes) or None (no path; then no path view and no drone)
     # viewer
     "show_path": True,                     # planned path + transition points + start / end
-    "show_both_paths": True,              # GCS path (magenta) AND FPP path (black); the drone flies the one in "planner"
-    "show_path_boxes": False,              # the path AND the free sets (IRIS sets / boxes) it passes through
+    "show_both_paths": False,             # GCS path (magenta) AND FPP path (black); the drone flies the one in "planner"
+    "show_path_boxes": True,               # the path AND the free sets (IRIS sets / boxes) it passes through; both paths: each with its own, in its colour
     "show_all_boxes": False,               # every free box of the map (can be combined with the others)
-    "show_all_sets": True,                # every IRIS set of the map + its seed (white dot); needs no planner
+    "show_all_sets": False,               # every IRIS set of the map + its seed (white dot); needs no planner
     # drone
-    "run_drone": False,                    # spawn the Iris and fly the path; False = view only, physics not played
+    "run_drone": True,                     # spawn the Iris and fly the path; False = view only, physics not played
     "show_ellipse_points": False,         # KF ellipsoid as yellow ring points + magenta axis tips; needs run_drone
-    "show_ellipse_translucent": False,     # KF ellipsoid as a see-through shell (ELLIPSOID colour / opacity); needs run_drone
-    "show_trail": False,                   # flown trail (blue); needs run_drone
-    "loop": False,                         # after hovering at the goal, respawn at the start and fly again; needs run_drone
+    "show_ellipse_translucent": True,      # KF ellipsoid as a see-through shell (ELLIPSOID colour / opacity); needs run_drone
+    "show_trail": True,                    # flown trail (blue); needs run_drone
+    "loop": True,                          # after hovering at the goal, respawn at the start and fly again; needs run_drone
 }
 
 
